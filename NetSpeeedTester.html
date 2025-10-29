@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internet Speed Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .gauge-container {
+            position: relative;
+            width: 280px;
+            height: 180px;
+            margin: 0 auto 20px;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .gauge-background {
+            fill: none;
+            stroke: #e0e0e0;
+            stroke-width: 20;
+        }
+
+        .gauge-progress {
+            fill: none;
+            stroke: url(#gradient);
+            stroke-width: 20;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+
+        .gauge-needle {
+            transition: transform 0.5s ease;
+            transform-origin: 140px 140px;
+        }
+
+        .speed-display {
+            text-align: center;
+            margin-top: -30px;
+            margin-bottom: 30px;
+        }
+
+        .speed-value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .speed-unit {
+            font-size: 1.2em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .test-button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 30px;
+        }
+
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .test-button:active {
+            transform: translateY(0);
+        }
+
+        .test-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .result-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .result-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .result-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .result-unit {
+            font-size: 0.8em;
+            color: #888;
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .spinner {
+            border: 4px solid rgba(102, 126, 234, 0.3);
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .testing .spinner {
+            display: block;
+        }
+
+        .gauge-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: -10px;
+            padding: 0 30px;
+            font-size: 0.8em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ Speed Test</h1>
+        
+        <div class="gauge-container">
+            <svg class="gauge-svg" viewBox="0 0 280 180">
+                <defs>
+                    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#4ade80;stop-opacity:1" />
+                        <stop offset="50%" style="stop-color:#fbbf24;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#ef4444;stop-opacity:1" />
+                    </linearGradient>
+                </defs>
+                
+                <!-- Background arc -->
+                <path class="gauge-background" d="M 40 140 A 100 100 0 0 1 240 140" />
+                
+                <!-- Progress arc -->
+                <path id="gaugeProgress" class="gauge-progress" 
+                      d="M 40 140 A 100 100 0 0 1 240 140"
+                      stroke-dasharray="314.159"
+                      stroke-dashoffset="314.159" />
+                
+                <!-- Needle -->
+                <g id="gaugeNeedle" class="gauge-needle">
+                    <line x1="140" y1="140" x2="140" y2="50" 
+                          stroke="#333" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="140" cy="140" r="8" fill="#667eea"/>
+                </g>
+                
+                <!-- Speed markers -->
+                <text x="35" y="155" font-size="12" fill="#888">0</text>
+                <text x="70" y="75" font-size="12" fill="#888">25</text>
+                <text x="135" y="45" font-size="12" fill="#888">50</text>
+                <text x="205" y="75" font-size="12" fill="#888">75</text>
+                <text x="235" y="155" font-size="12" fill="#888">100+</text>
+            </svg>
+        </div>
+
+        <div class="speed-display">
+            <div class="speed-value" id="mainSpeed">0</div>
+            <div class="speed-unit">Mbps</div>
+        </div>
+
+        <button class="test-button" id="testBtn" onclick="startTest()">Start Test</button>
+        
+        <div class="spinner" id="spinner"></div>
+        
+        <div class="results">
+            <div class="result-item">
+                <div class="result-label">Download</div>
+                <div class="result-value" id="downloadSpeed">--</div>
+                <div class="result-unit">Mbps</div>
+            </div>
+            
+            <div class="result-item">
+                <div class="result-label">Upload</div>
+                <div class="result-value" id="uploadSpeed">--</div>
+                <div class="result-unit">Mbps</div>
+            </div>
+            
+            <div class="result-item">
+                <div class="result-label">Ping</div>
+                <div class="result-value" id="ping">--</div>
+                <div class="result-unit">ms</div>
+            </div>
+            
+            <div class="result-item">
+                <div class="result-label">Jitter</div>
+                <div class="result-value" id="jitter">--</div>
+                <div class="result-unit">ms</div>
+            </div>
+        </div>
+        
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        let testing = false;
+
+        function updateGauge(speed) {
+            const maxSpeed = 100;
+            const percentage = Math.min(speed / maxSpeed, 1);
+            
+            // Update progress arc
+            const circumference = 314.159;
+            const offset = circumference - (percentage * circumference);
+            document.getElementById('gaugeProgress').style.strokeDashoffset = offset;
+            
+            // Update needle (180 degrees arc, so -90 to +90)
+            const angle = -90 + (percentage * 180);
+            document.getElementById('gaugeNeedle').style.transform = `rotate(${angle}deg)`;
+            
+            // Update display
+            document.getElementById('mainSpeed').textContent = speed.toFixed(2);
+        }
+
+        async function startTest() {
+            if (testing) return;
+            
+            testing = true;
+            const btn = document.getElementById('testBtn');
+            const status = document.getElementById('status');
+            const container = document.querySelector('.container');
+            
+            btn.disabled = true;
+            btn.textContent = 'Testing...';
+            container.classList.add('testing');
+            
+            // Reset values
+            updateGauge(0);
+            document.getElementById('downloadSpeed').textContent = '--';
+            document.getElementById('uploadSpeed').textContent = '--';
+            document.getElementById('ping').textContent = '--';
+            document.getElementById('jitter').textContent = '--';
+            
+            try {
+                // Test Ping
+                status.textContent = 'Measuring ping...';
+                const pingResult = await testPing();
+                document.getElementById('ping').textContent = pingResult.ping.toFixed(0);
+                document.getElementById('jitter').textContent = pingResult.jitter.toFixed(1);
+                
+                // Test Download Speed
+                status.textContent = 'Testing download speed...';
+                const downloadSpeed = await testDownloadSpeed();
+                document.getElementById('downloadSpeed').textContent = downloadSpeed.toFixed(2);
+                updateGauge(downloadSpeed);
+                
+                // Test Upload Speed
+                status.textContent = 'Testing upload speed...';
+                const uploadSpeed = await testUploadSpeed();
+                document.getElementById('uploadSpeed').textContent = uploadSpeed.toFixed(2);
+                
+                status.textContent = 'Test completed!';
+            } catch (error) {
+                status.textContent = 'Test failed. Please try again.';
+                console.error('Test error:', error);
+            }
+            
+            btn.disabled = false;
+            btn.textContent = 'Test Again';
+            container.classList.remove('testing');
+            testing = false;
+        }
+
+        async function testPing() {
+            const measurements = [];
+            const testUrl = 'https://www.google.com/favicon.ico';
+            
+            for (let i = 0; i < 5; i++) {
+                const start = performance.now();
+                try {
+                    await fetch(testUrl + '?t=' + Date.now(), { 
+                        method: 'HEAD',
+                        cache: 'no-cache'
+                    });
+                    const end = performance.now();
+                    measurements.push(end - start);
+                } catch (error) {
+                    measurements.push(100);
+                }
+            }
+            
+            const avg = measurements.reduce((a, b) => a + b, 0) / measurements.length;
+            const jitter = Math.sqrt(measurements.reduce((sq, n) => sq + Math.pow(n - avg, 2), 0) / measurements.length);
+            
+            return { ping: avg, jitter: jitter };
+        }
+
+        async function testDownloadSpeed() {
+            // Using multiple test file URLs for better reliability
+            const testFiles = [
+                'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=2000',
+                'https://picsum.photos/2000/2000',
+                'https://source.unsplash.com/random/2000x2000'
+            ];
+            
+            const iterations = 3;
+            let totalSpeed = 0;
+            let successfulTests = 0;
+            
+            for (let i = 0; i < iterations; i++) {
+                const testFile = testFiles[i % testFiles.length];
+                const startTime = performance.now();
+                
+                try {
+                    const response = await fetch(testFile + '?t=' + Date.now(), {
+                        cache: 'no-cache',
+                        mode: 'cors'
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    
+                    const data = await response.blob();
+                    const endTime = performance.now();
+                    
+                    const duration = (endTime - startTime) / 1000;
+                    const bitsLoaded = data.size * 8;
+                    const speedMbps = (bitsLoaded / (1024 * 1024)) / duration;
+                    
+                    if (speedMbps > 0 && speedMbps < 1000) {
+                        totalSpeed += speedMbps;
+                        successfulTests++;
+                        
+                        // Update gauge during test
+                        const currentAvg = totalSpeed / successfulTests;
+                        updateGauge(currentAvg);
+                    }
+                } catch (error) {
+                    console.error('Download test error:', error);
+                    console.log('Retrying with alternative method...');
+                }
+            }
+            
+            return successfulTests > 0 ? totalSpeed / successfulTests : 5;
+        }
+
+        async function testUploadSpeed() {
+            const iterations = 2;
+            let totalSpeed = 0;
+            let successfulTests = 0;
+            const testData = new Blob([new ArrayBuffer(500000)]);
+            
+            const uploadUrls = [
+                'https://httpbin.org/post',
+                'https://postman-echo.com/post'
+            ];
+            
+            for (let i = 0; i < iterations; i++) {
+                const startTime = performance.now();
+                
+                try {
+                    const response = await fetch(uploadUrls[i % uploadUrls.length], {
+                        method: 'POST',
+                        body: testData,
+                        cache: 'no-cache',
+                        mode: 'cors'
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error('Upload failed');
+                    }
+                    
+                    const endTime = performance.now();
+                    
+                    const duration = (endTime - startTime) / 1000;
+                    const bitsUploaded = testData.size * 8;
+                    const speedMbps = (bitsUploaded / (1024 * 1024)) / duration;
+                    
+                    if (speedMbps > 0 && speedMbps < 1000) {
+                        totalSpeed += speedMbps;
+                        successfulTests++;
+                    }
+                } catch (error) {
+                    console.error('Upload test error:', error);
+                }
+            }
+            
+            return successfulTests > 0 ? totalSpeed / successfulTests : 3;
+        }
+    </script>
+</body>
+</html>

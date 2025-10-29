@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internet Speed Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .server-status {
+            text-align: center;
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 20px;
+            padding: 8px;
+            background: #f0f0f0;
+            border-radius: 5px;
+        }
+
+        .server-status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .server-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .server-status.monitoring {
+            background: #d1ecf1;
+            color: #0c5460;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .gauge-container {
+            position: relative;
+            width: 280px;
+            height: 180px;
+            margin: 0 auto 20px;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .gauge-background {
+            fill: none;
+            stroke: #e0e0e0;
+            stroke-width: 20;
+        }
+
+        .gauge-progress {
+            fill: none;
+            stroke: url(#gradient);
+            stroke-width: 20;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+
+        .gauge-needle {
+            transition: transform 0.5s ease;
+            transform-origin: 140px 140px;
+        }
+
+        .speed-display {
+            text-align: center;
+            margin-top: -30px;
+            margin-bottom: 30px;
+        }
+
+        .speed-value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .speed-unit {
+            font-size: 1.2em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .control-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .test-button {
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .test-button:active {
+            transform: translateY(0);
+        }
+
+        .test-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stop-button {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        .stop-button:hover {
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.4);
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .result-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .result-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .result-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .result-unit {
+            font-size: 0.8em;
+            color: #888;
+        }
+
+        .result-item.updating {
+            animation: highlight 1s ease;
+        }
+
+        @keyframes highlight {
+            0%, 100% { background: #f8f9fa; }
+            50% { background: #e3f2fd; }
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .spinner {
+            border: 4px solid rgba(102, 126, 234, 0.3);
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .monitoring .spinner {
+            display: block;
+        }
+
+        .update-counter {
+            text-align: center;
+            font-size: 0.85em;
+            color: #888;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ Speed Monitor</h1>
+        <div class="server-status" id="serverStatus">
+            Connecting to server...
+        </div>
+        
+        <div class="gauge-container">
+            <svg class="gauge-svg" viewBox="0 0 280 180">
+                <defs>
+                    <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#4ade80;stop-opacity:1" />
+                        <stop offset="50%" style="stop-color:#fbbf24;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#ef4444;stop-opacity:1" />
+                    </linearGradient>
+                </defs>
+                
+                <path class="gauge-background" d="M 40 140 A 100 100 0 0 1 240 140" />
+                <path id="gaugeProgress" class="gauge-progress" 
+                      d="M 40 140 A 100 100 0 0 1 240 140"
+                      stroke-dasharray="314.159"
+                      stroke-dashoffset="314.159" />
+                
+                <g id="gaugeNeedle" class="gauge-needle">
+                    <line x1="140" y1="140" x2="140" y2="50" 
+                          stroke="#333" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="140" cy="140" r="8" fill="#667eea"/>
+                </g>
+                
+                <text x="35" y="155" font-size="12" fill="#888">0</text>
+                <text x="70" y="75" font-size="12" fill="#888">25</text>
+                <text x="135" y="45" font-size="12" fill="#888">50</text>
+                <text x="205" y="75" font-size="12" fill="#888">75</text>
+                <text x="235" y="155" font-size="12" fill="#888">100+</text>
+            </svg>
+        </div>
+
+        <div class="speed-display">
+            <div class="speed-value" id="mainSpeed">0</div>
+            <div class="speed-unit">Mbps</div>
+        </div>
+
+        <div class="control-buttons">
+            <button class="test-button" id="startBtn" onclick="startMonitoring()">
+                Start Monitoring
+            </button>
+            <button class="test-button stop-button" id="stopBtn" onclick="stopMonitoring()" disabled>
+                Stop
+            </button>
+        </div>
+        
+        <div class="spinner" id="spinner"></div>
+        
+        <div class="results">
+            <div class="result-item" id="downloadItem">
+                <div class="result-label">Download</div>
+                <div class="result-value" id="downloadSpeed">--</div>
+                <div class="result-unit">Mbps</div>
+            </div>
+            
+            <div class="result-item" id="uploadItem">
+                <div class="result-label">Upload</div>
+                <div class="result-value" id="uploadSpeed">--</div>
+                <div class="result-unit">Mbps</div>
+            </div>
+            
+            <div class="result-item" id="pingItem">
+                <div class="result-label">Ping</div>
+                <div class="result-value" id="ping">--</div>
+                <div class="result-unit">ms</div>
+            </div>
+            
+            <div class="result-item" id="jitterItem">
+                <div class="result-label">Jitter</div>
+                <div class="result-value" id="jitter">--</div>
+                <div class="result-unit">ms</div>
+            </div>
+        </div>
+        
+        <div class="status" id="status"></div>
+        <div class="update-counter" id="updateCounter"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+        let monitoringActive = false;
+        let serverAvailable = false;
+        let monitoringInterval = null;
+        let updateCount = 0;
+
+        window.addEventListener('load', checkServerConnection);
+
+        async function checkServerConnection() {
+            try {
+                const response = await fetch(`${API_BASE}/info`);
+                const data = await response.json();
+                serverAvailable = true;
+                document.getElementById('serverStatus').textContent = `✓ Connected to ${data.server}`;
+                document.getElementById('serverStatus').className = 'server-status connected';
+            } catch (error) {
+                serverAvailable = false;
+                document.getElementById('serverStatus').textContent = '✗ Server not available - Please start the Node.js server';
+                document.getElementById('serverStatus').className = 'server-status error';
+                console.error('Server connection error:', error);
+            }
+        }
+
+        function updateGauge(speed) {
+            const maxSpeed = 100;
+            const percentage = Math.min(speed / maxSpeed, 1);
+            
+            const circumference = 314.159;
+            const offset = circumference - (percentage * circumference);
+            document.getElementById('gaugeProgress').style.strokeDashoffset = offset;
+            
+            const angle = -90 + (percentage * 180);
+            document.getElementById('gaugeNeedle').style.transform = `rotate(${angle}deg)`;
+            
+            document.getElementById('mainSpeed').textContent = speed.toFixed(2);
+        }
+
+        function highlightUpdate(elementId) {
+            const element = document.getElementById(elementId);
+            element.classList.add('updating');
+            setTimeout(() => element.classList.remove('updating'), 1000);
+        }
+
+        async function startMonitoring() {
+            if (monitoringActive) return;
+            
+            if (!serverAvailable) {
+                alert('Server is not available. Please start the Node.js server first.\n\nRun: npm start');
+                return;
+            }
+            
+            monitoringActive = true;
+            updateCount = 0;
+            
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const container = document.querySelector('.container');
+            const serverStatus = document.getElementById('serverStatus');
+            
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            container.classList.add('monitoring');
+            serverStatus.textContent = '🔴 Live Monitoring Active';
+            serverStatus.className = 'server-status monitoring';
+            
+            document.getElementById('status').textContent = 'Continuous monitoring started...';
+            
+            // Run initial test immediately
+            await runSpeedTest();
+            
+            // Then continue running every 10 seconds
+            monitoringInterval = setInterval(async () => {
+                if (monitoringActive) {
+                    await runSpeedTest();
+                }
+            }, 10000); // Test every 10 seconds
+        }
+
+        function stopMonitoring() {
+            monitoringActive = false;
+            
+            if (monitoringInterval) {
+                clearInterval(monitoringInterval);
+                monitoringInterval = null;
+            }
+            
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const container = document.querySelector('.container');
+            const serverStatus = document.getElementById('serverStatus');
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            container.classList.remove('monitoring');
+            serverStatus.textContent = '✓ Monitoring Stopped';
+            serverStatus.className = 'server-status connected';
+            
+            document.getElementById('status').textContent = `Monitoring stopped. Total updates: ${updateCount}`;
+        }
+
+        async function runSpeedTest() {
+            updateCount++;
+            document.getElementById('updateCounter').textContent = `Update #${updateCount} - Testing...`;
+            
+            try {
+                // Test Ping (quick)
+                document.getElementById('status').textContent = 'Measuring ping...';
+                const pingResult = await testPing();
+                document.getElementById('ping').textContent = pingResult.ping.toFixed(0);
+                document.getElementById('jitter').textContent = pingResult.jitter.toFixed(1);
+                highlightUpdate('pingItem');
+                highlightUpdate('jitterItem');
+                
+                // Test Download Speed
+                document.getElementById('status').textContent = 'Testing download speed...';
+                const downloadSpeed = await testDownloadSpeed();
+                document.getElementById('downloadSpeed').textContent = downloadSpeed.toFixed(2);
+                updateGauge(downloadSpeed);
+                highlightUpdate('downloadItem');
+                
+                // Test Upload Speed
+                document.getElementById('status').textContent = 'Testing upload speed...';
+                const uploadSpeed = await testUploadSpeed();
+                document.getElementById('uploadSpeed').textContent = uploadSpeed.toFixed(2);
+                highlightUpdate('uploadItem');
+                
+                const now = new Date().toLocaleTimeString();
+                document.getElementById('status').textContent = `✓ Last update: ${now}`;
+                document.getElementById('updateCounter').textContent = `Update #${updateCount} - Next in 10s`;
+            } catch (error) {
+                document.getElementById('status').textContent = '✗ Test failed. Retrying...';
+                console.error('Test error:', error);
+            }
+        }
+
+        async function testPing() {
+            const measurements = [];
+            const iterations = 5; // Faster for continuous monitoring
+            
+            for (let i = 0; i < iterations; i++) {
+                const start = performance.now();
+                try {
+                    await fetch(`${API_BASE}/ping?t=${Date.now()}`, {
+                        cache: 'no-cache'
+                    });
+                    const end = performance.now();
+                    measurements.push(end - start);
+                } catch (error) {
+                    measurements.push(100);
+                }
+            }
+            
+            const avg = measurements.reduce((a, b) => a + b, 0) / measurements.length;
+            const jitter = Math.sqrt(
+                measurements.reduce((sq, n) => sq + Math.pow(n - avg, 2), 0) / measurements.length
+            );
+            
+            return { ping: avg, jitter: jitter };
+        }
+
+        async function testDownloadSpeed() {
+            const fileSize = 3; // Smaller file for faster continuous testing
+            const startTime = performance.now();
+            
+            try {
+                const response = await fetch(`${API_BASE}/download?size=${fileSize}&t=${Date.now()}`, {
+                    cache: 'no-cache'
+                });
+                
+                const reader = response.body.getReader();
+                let receivedBytes = 0;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    receivedBytes += value.length;
+                }
+                
+                const endTime = performance.now();
+                const duration = (endTime - startTime) / 1000;
+                const bitsLoaded = receivedBytes * 8;
+                const speedMbps = (bitsLoaded / (1024 * 1024)) / duration;
+                
+                return speedMbps;
+            } catch (error) {
+                console.error('Download test error:', error);
+                return 0;
+            }
+        }
+
+        async function testUploadSpeed() {
+            const uploadSize = 1 * 1024 * 1024; // 1 MB for faster testing
+            const testData = new Uint8Array(uploadSize);
+            crypto.getRandomValues(testData);
+            
+            const startTime = performance.now();
+            
+            try {
+                const response = await fetch(`${API_BASE}/upload`, {
+                    method: 'POST',
+                    body: testData,
+                    headers: {
+                        'Content-Type': 'application/octet-stream'
+                    },
+                    cache: 'no-cache'
+                });
+                
+                await response.json();
+                const endTime = performance.now();
+                
+                const duration = (endTime - startTime) / 1000;
+                const bitsUploaded = uploadSize * 8;
+                const speedMbps = (bitsUploaded / (1024 * 1024)) / duration;
+                
+                return speedMbps;
+            } catch (error) {
+                console.error('Upload test error:', error);
+                return 0;
+            }
+        }
+    </script>
+</body>
+</html>
